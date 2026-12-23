@@ -272,6 +272,29 @@ class KtlintPluginTest : AbstractPluginTest() {
         }
     }
 
+    @DisplayName("Should check Kotlin scripts without the Kotlin Gradle plugin")
+    @CommonTest
+    fun checkKotlinScriptWithoutKotlinPlugin(gradleVersion: GradleVersion) {
+        project(gradleVersion) {
+            //language=Groovy
+            buildGradle.writeText(
+                """
+                |plugins {
+                |    id 'org.jlleitschuh.gradle.ktlint'
+                |}
+                |
+                |repositories { mavenCentral() }
+                |
+                """.trimMargin()
+            )
+            withCleanKotlinScript()
+
+            build(kotlinScriptCheckTaskName) {
+                assertThat(task(":$kotlinScriptCheckTaskName")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+            }
+        }
+    }
+
     @DisplayName("Should fail check for Kotlin script file in project folder with style violations")
     @CommonTest
     fun checkAndFailKotlinScript(gradleVersion: GradleVersion) {
