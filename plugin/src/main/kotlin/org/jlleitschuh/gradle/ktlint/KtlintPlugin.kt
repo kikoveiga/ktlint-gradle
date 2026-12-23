@@ -35,10 +35,10 @@ open class KtlintPlugin : Plugin<Project> {
         createKtLintReporterConfiguration(target, extension, ktlintConfiguration)
         createKtLintBaselineReporterConfiguration(target, ktlintConfiguration)
         LoadReportersTask.register(target)
-        target.plugins.withId("kotlin") { applyKtLint(target) }
-        target.plugins.withId("org.jetbrains.kotlin.js") { applyKtLint(target) }
+        target.plugins.withId("kotlin") { KotlinLintTasks.register(target) }
+        target.plugins.withId("org.jetbrains.kotlin.js") { KotlinLintTasks.register(target) }
         target.plugins.withId("org.jetbrains.kotlin.multiplatform") {
-            applyKtlintMultiplatform(target)
+            KotlinLintTasks.registerMultiplatform(target)
         }
         addKotlinScriptTasks(target)
         addKtLintTasksToKotlinPlugin(target)
@@ -81,7 +81,24 @@ open class KtlintPlugin : Plugin<Project> {
         get() =
             kotlinBaseApiPluginClass?.let(this::hasPlugin) ?: false
 
-    private fun applyKtlintMultiplatform(project: Project) {
+    private fun addKotlinScriptTasks(project: Project) {
+        val checkTask = createKotlinScriptCheckTask(project)
+        val generateReportsCheckTask = GenerateReportsTask.registerCheckReportTaskForScript(project, checkTask)
+
+        addGenerateReportsTaskToProjectMetaCheckTask(project, generateReportsCheckTask)
+        setCheckTaskDependsOnGenerateReportsTask(project, generateReportsCheckTask)
+
+        val formatTask = createKotlinScriptFormatTask(project)
+        val generateReportsFormatTask =
+            GenerateReportsTask.registerFormatReportTaskForScript(project, formatTask)
+        addGenerateReportsTaskToProjectMetaFormatTask(project, generateReportsFormatTask)
+    }
+}
+
+// Keep Kotlin-specific callback signatures out of the plugin class. Gradle inspects its
+// methods during plugin creation, even when the Kotlin Gradle plugin is unavailable.
+private object KotlinLintTasks {
+    fun registerMultiplatform(project: Project) {
         val multiplatformExtension = project.extensions.getByType(KotlinMultiplatformExtension::class.java)
         multiplatformExtension.sourceSets.configureEach { sourceSet ->
             val checkTask = createCheckTask(project, sourceSet.name, sourceSet.kotlin)
@@ -104,7 +121,7 @@ open class KtlintPlugin : Plugin<Project> {
         })
     }
 
-    private fun applyKtLint(project: Project) {
+    fun register(project: Project) {
         project.extensions.configure(KotlinProjectExtension::class.java) {
             it.sourceSets.configureEach { sourceSet ->
                 val kotlinSourceDirectories = sourceSet.kotlin
@@ -121,18 +138,5 @@ open class KtlintPlugin : Plugin<Project> {
                 addGenerateReportsTaskToProjectMetaFormatTask(project, generateReportsFormatTask)
             }
         }
-    }
-
-    private fun addKotlinScriptTasks(project: Project) {
-        val checkTask = createKotlinScriptCheckTask(project)
-        val generateReportsCheckTask = GenerateReportsTask.registerCheckReportTaskForScript(project, checkTask)
-
-        addGenerateReportsTaskToProjectMetaCheckTask(project, generateReportsCheckTask)
-        setCheckTaskDependsOnGenerateReportsTask(project, generateReportsCheckTask)
-
-        val formatTask = createKotlinScriptFormatTask(project)
-        val generateReportsFormatTask =
-            GenerateReportsTask.registerFormatReportTaskForScript(project, formatTask)
-        addGenerateReportsTaskToProjectMetaFormatTask(project, generateReportsFormatTask)
     }
 }
